@@ -1,6 +1,7 @@
 package tj.soni.englishplatform
 
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 private val Purple = Color(0xFF6750A4)
 private val Background = Color(0xFFF7F6FC)
@@ -52,7 +54,10 @@ fun EnglishPlatformApp() {
     LaunchedEffect(Unit) {
         checking = true
         signedIn = runCatching {
-            SupabaseClient.client.auth.currentSessionOrNull() != null
+            val status = SupabaseClient.client.auth.sessionStatus.first {
+                it !is SessionStatus.Initializing
+            }
+            status is SessionStatus.Authenticated
         }.getOrDefault(false)
         checking = false
     }
