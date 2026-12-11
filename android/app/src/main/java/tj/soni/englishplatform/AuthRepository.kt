@@ -1,5 +1,7 @@
 package tj.soni.englishplatform
 
+import io.github.jan.supabase.auth.auth
+
 import io.github.jan.supabase.auth.providers.builtin.Email
 
 class AuthRepository {
