@@ -9,3 +9,9 @@ build/
 *.jks
 *.keystore
 .DS_Store
+
+# Local Android secrets
+android/secrets.properties
+
+# Local Android secrets and backups
+android/secrets.properties*
