@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
 
 @Composable
@@ -82,13 +83,25 @@ fun AuthScreen(onSuccess: () -> Unit) {
                     }
 
                     loading = false
-                    message = result.fold(
-                        onSuccess = {
-                            if (!isRegister) onSuccess()
-                            it
+
+                    result.fold(
+                        onSuccess = { successMessage ->
+                            val sessionExists =
+                                SupabaseClient.client.auth.currentSessionOrNull() != null
+
+                            if (sessionExists) {
+                                message = "Муваффақ шуд! Ба барнома ворид мешавӣ..."
+                                onSuccess()
+                            } else {
+                                message = if (isRegister) {
+                                    "Сабти ном шуд. Акнун бо Email ва парол ворид шав."
+                                } else {
+                                    "Сессияи воридшавӣ сохта нашуд. Бори дигар кӯшиш кун."
+                                }
+                            }
                         },
                         onFailure = {
-                            it.message ?: "Хатогӣ ҳангоми пайвастшавӣ"
+                            message = it.message ?: "Хатогӣ ҳангоми пайвастшавӣ"
                         }
                     )
                 }
