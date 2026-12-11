@@ -74,6 +74,7 @@ dependencies {
 
     implementation("io.github.jan-tennert.supabase:postgrest-kt:3.1.1")
     implementation("io.github.jan-tennert.supabase:auth-kt:3.1.1")
+    implementation("io.github.jan-tennert.supabase:functions-kt:3.1.1")
     implementation("io.ktor:ktor-client-android:3.0.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

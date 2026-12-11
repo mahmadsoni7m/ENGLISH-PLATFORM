@@ -12,7 +12,7 @@ Deno.serve(async (req: Request) => {
   const options = handleOptions(req);
   if (options) return options;
 
-  if (req.method !== "GET") {
+  if (req.method !== "GET" && req.method !== "POST") {
     return jsonResponse(
       { success: false, message: "Method not allowed" },
       405,

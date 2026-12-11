@@ -54,7 +54,7 @@ Deno.serve(async (req: Request) => {
       "submit_exercise_answer",
       {
         p_exercise_id: exerciseId,
-        p_answer: answer,
+        p_user_answer: answer,
       },
     );
 
