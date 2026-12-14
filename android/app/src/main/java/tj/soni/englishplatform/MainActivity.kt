@@ -105,7 +105,7 @@ fun DashboardScreen(onLogout: () -> Unit) {
     ) { padding ->
         when (selectedTab) {
             0 -> DashboardHome(Modifier.padding(padding))
-            1 -> SimpleScreen("Дарсҳои англисӣ", "Дарсҳои омӯзишӣ дар ин ҷо пайдо мешаванд.")
+            1 -> LessonsScreen(Modifier.padding(padding))
             2 -> SimpleScreen("Озмуни моҳона", "Рейтинг ва натиҷаҳои иштирокчиён.")
             3 -> Column(
                 Modifier
