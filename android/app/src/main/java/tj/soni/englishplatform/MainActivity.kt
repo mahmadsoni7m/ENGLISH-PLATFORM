@@ -83,49 +83,79 @@ fun EnglishPlatformApp() {
 @Composable
 fun DashboardScreen(onLogout: () -> Unit) {
     var selectedTab by remember { mutableStateOf(0) }
+    var selectedLessonId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     Scaffold(
         containerColor = Background,
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                val tabs = listOf("Асосӣ", "Дарсҳо", "Озмун", "Профил")
-                val icons = listOf("⌂", "▤", "🏆", "●")
+            if (selectedLessonId == null) {
+                NavigationBar(containerColor = Color.White) {
+                    val tabs = listOf("Асосӣ", "Дарсҳо", "Озмун", "Профил")
+                    val icons = listOf("⌂", "▤", "🏆", "●")
 
-                tabs.forEachIndexed { index, label ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Text(icons[index], fontSize = 20.sp) },
-                        label = { Text(label) }
-                    )
+                    tabs.forEachIndexed { index, label ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            icon = { Text(icons[index], fontSize = 20.sp) },
+                            label = { Text(label) }
+                        )
+                    }
                 }
             }
         }
     ) { padding ->
-        when (selectedTab) {
-            0 -> DashboardHome(Modifier.padding(padding))
-            1 -> LessonsScreen(Modifier.padding(padding))
-            2 -> SimpleScreen("Озмуни моҳона", "Рейтинг ва натиҷаҳои иштирокчиён.")
-            3 -> Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("Профили ман", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(20.dp))
-                Button(
-                    onClick = {
-                        scope.launch {
-                            runCatching { SupabaseClient.client.auth.signOut() }
-                            onLogout()
-                        }
+        if (selectedLessonId != null) {
+            LessonDetailScreen(
+                lessonId = selectedLessonId!!,
+                onBack = { selectedLessonId = null },
+                modifier = Modifier.padding(padding)
+            )
+        } else {
+            when (selectedTab) {
+                0 -> DashboardHome(Modifier.padding(padding))
+
+                1 -> LessonsScreen(
+                    modifier = Modifier.padding(padding),
+                    onLessonClick = { lesson ->
+                        selectedLessonId = lesson.id
                     }
+                )
+
+                2 -> SimpleScreen(
+                    "Озмуни моҳона",
+                    "Рейтинг ва натиҷаҳои иштирокчиён."
+                )
+
+                3 -> Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("БАРОМАДАН")
+                    Text(
+                        "Профили ман",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                runCatching {
+                                    SupabaseClient.client.auth.signOut()
+                                }
+                                onLogout()
+                            }
+                        }
+                    ) {
+                        Text("БАРОМАДАН")
+                    }
                 }
             }
         }

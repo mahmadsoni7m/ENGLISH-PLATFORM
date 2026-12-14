@@ -3,16 +3,42 @@ package tj.soni.englishplatform
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
 
 data class Lesson(
     val id: String,
     val title: String,
     val description: String?,
     val isPremium: Boolean
+)
+
+data class LessonExercise(
+    val id: String,
+    val question: String,
+    val options: List<String>,
+    val pointsReward: Int
+)
+
+data class LessonDetail(
+    val id: String,
+    val title: String,
+    val description: String?,
+    val explanation: String,
+    val examples: List<String>,
+    val isPremium: Boolean,
+    val exercises: List<LessonExercise>
+)
+
+data class AnswerResult(
+    val success: Boolean,
+    val message: String,
+    val pointsEarned: Int
 )
 
 class LearningRepository {
@@ -26,11 +52,10 @@ class LearningRepository {
             val payload = response.body<JsonObject>()
 
             if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
-                val message = payload["message"]
-                    ?.jsonPrimitive?.contentOrNull
-                    ?: "Хатогӣ ҳангоми гирифтани дарсҳо"
-
-                throw Exception(message)
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Хатогӣ ҳангоми гирифтани дарсҳо"
+                )
             }
 
             val lessonsJson = payload["lessons"]?.jsonArray
@@ -48,6 +73,110 @@ class LearningRepository {
                         ?.jsonPrimitive?.booleanOrNull ?: false
                 )
             }
+        }
+    }
+
+    suspend fun getLessonDetail(lessonId: String): Result<LessonDetail> {
+        return runCatching {
+            val response = SupabaseClient.client.functions.invoke(
+                function = "get-lesson-detail",
+                body = buildJsonObject {
+                    put("lesson_id", lessonId)
+                }
+            )
+
+            val payload = response.body<JsonObject>()
+
+            if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Хатогӣ ҳангоми гирифтани дарс"
+                )
+            }
+
+            val lesson = payload["lesson"] as? JsonObject
+                ?: throw Exception("Маълумоти дарс ёфт нашуд")
+
+            val content = lesson["content"] as? JsonObject
+
+            val explanation = content
+                ?.get("explanation")
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?: ""
+
+            val examples = content
+                ?.get("examples")
+                ?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                ?: emptyList()
+
+            val exercises = lesson["exercises"]
+                ?.jsonArray
+                ?.map { item ->
+                    val exercise = item as JsonObject
+
+                    LessonExercise(
+                        id = exercise["id"]!!.jsonPrimitive.content,
+                        question = exercise["question"]!!.jsonPrimitive.content,
+                        options = exercise["options"]
+                            ?.jsonArray
+                            ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                            ?: emptyList(),
+                        pointsReward = exercise["points_reward"]
+                            ?.jsonPrimitive?.intOrNull ?: 10
+                    )
+                }
+                ?: emptyList()
+
+            LessonDetail(
+                id = lesson["id"]!!.jsonPrimitive.content,
+                title = lesson["title"]!!.jsonPrimitive.content,
+                description = lesson["description"]
+                    ?.jsonPrimitive?.contentOrNull,
+                explanation = explanation,
+                examples = examples,
+                isPremium = lesson["is_premium"]
+                    ?.jsonPrimitive?.booleanOrNull ?: false,
+                exercises = exercises
+            )
+        }
+    }
+
+    suspend fun submitAnswer(
+        exerciseId: String,
+        answer: String
+    ): Result<AnswerResult> {
+        return runCatching {
+            val response = SupabaseClient.client.functions.invoke(
+                function = "submit-answer",
+                body = buildJsonObject {
+                    put("exercise_id", exerciseId)
+                    put("answer", answer)
+                }
+            )
+
+            val payload = response.body<JsonObject>()
+
+            if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Хатогӣ ҳангоми фиристодани ҷавоб"
+                )
+            }
+
+            val result = payload["result"] as? JsonObject
+                ?: throw Exception("Натиҷаи санҷиш дастрас нест")
+
+            AnswerResult(
+                success = result["success"]
+                    ?.jsonPrimitive?.booleanOrNull ?: false,
+                message = result["message"]
+                    ?.jsonPrimitive?.contentOrNull
+                    ?: "Натиҷа дастрас нест",
+                pointsEarned = result["points_earned"]
+                    ?.jsonPrimitive?.intOrNull ?: 0
+            )
         }
     }
 }

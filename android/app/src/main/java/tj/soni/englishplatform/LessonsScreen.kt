@@ -14,7 +14,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun LessonsScreen(modifier: Modifier = Modifier) {
+fun LessonsScreen(
+    modifier: Modifier = Modifier,
+    onLessonClick: (Lesson) -> Unit
+) {
     val repository = remember { LearningRepository() }
 
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
@@ -26,13 +29,11 @@ fun LessonsScreen(modifier: Modifier = Modifier) {
         loading = true
         error = null
 
-        val result = repository.getLessons()
-
-        result.onSuccess {
-            lessons = it
-        }.onFailure {
-            error = it.message ?: "Хатогӣ ҳангоми гирифтани дарсҳо"
-        }
+        repository.getLessons()
+            .onSuccess { lessons = it }
+            .onFailure {
+                error = it.message ?: "Хатогӣ ҳангоми гирифтани дарсҳо"
+            }
 
         loading = false
     }
@@ -74,8 +75,13 @@ fun LessonsScreen(modifier: Modifier = Modifier) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(error ?: "Хато", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        error ?: "Хато",
+                        color = MaterialTheme.colorScheme.error
+                    )
+
                     Spacer(Modifier.height(12.dp))
+
                     Button(onClick = { refreshKey++ }) {
                         Text("АЗ НАВ КУШОДАН")
                     }
@@ -106,6 +112,7 @@ fun LessonsScreen(modifier: Modifier = Modifier) {
                 ) {
                     items(lessons, key = { it.id }) { lesson ->
                         Card(
+                            onClick = { onLessonClick(lesson) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(
@@ -121,7 +128,11 @@ fun LessonsScreen(modifier: Modifier = Modifier) {
 
                                 lesson.description?.let {
                                     Spacer(Modifier.height(6.dp))
-                                    Text(it, color = Color.Gray, fontSize = 14.sp)
+                                    Text(
+                                        it,
+                                        color = Color.Gray,
+                                        fontSize = 14.sp
+                                    )
                                 }
 
                                 Spacer(Modifier.height(12.dp))
@@ -133,6 +144,15 @@ fun LessonsScreen(modifier: Modifier = Modifier) {
                                     } else {
                                         Color(0xFF27864A)
                                     },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Spacer(Modifier.height(8.dp))
+
+                                Text(
+                                    "БАРОИ ОМӮЗИШ ПАХШ КУНЕД →",
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
