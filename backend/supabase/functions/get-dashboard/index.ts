@@ -12,14 +12,15 @@ Deno.serve(async (req: Request) => {
   const options = handleOptions(req);
   if (options) return options;
 
-  if (req.method !== "GET") {
+  if (req.method !== "GET" && req.method !== "POST") {
     return jsonResponse(
       { success: false, message: "Method not allowed" },
       405,
     );
   }
 
-  const { user, error: authError } = await getAuthenticatedUser(req);
+  const { user, error: authError } =
+    await getAuthenticatedUser(req);
 
   if (authError || !user) {
     return jsonResponse(
@@ -33,13 +34,14 @@ Deno.serve(async (req: Request) => {
       req.headers.get("Authorization")!,
     );
 
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select(
-        "id, email, display_name, username, role, points_balance, subscription_status, trial_ends_at, subscription_ends_at",
-      )
-      .eq("id", user.id)
-      .maybeSingle();
+    const { data: profile, error: profileError } =
+      await supabase
+        .from("profiles")
+        .select(
+          "id, email, display_name, username, role, points_balance, subscription_status, trial_ends_at, subscription_ends_at",
+        )
+        .eq("id", user.id)
+        .maybeSingle();
 
     if (profileError) {
       return jsonResponse(
@@ -62,7 +64,10 @@ Deno.serve(async (req: Request) => {
 
     if (countError) {
       return jsonResponse(
-        { success: false, message: "Could not load completed exercises" },
+        {
+          success: false,
+          message: "Could not load completed exercises",
+        },
         500,
       );
     }
