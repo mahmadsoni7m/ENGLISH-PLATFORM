@@ -172,19 +172,6 @@ fun DashboardHome(modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(vertical = 24.dp)
     ) {
         item {
-            Text(
-                "ENGLISH PLATFORM",
-                color = Purple,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
-            )
-            Spacer(Modifier.height(8.dp))
-            Text("Салом! 👋", color = Dark, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Имрӯз забони англисиро омӯзем.", color = Color.Gray, fontSize = 14.sp)
-        }
-
-        item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Purple),
                 shape = RoundedCornerShape(24.dp),
