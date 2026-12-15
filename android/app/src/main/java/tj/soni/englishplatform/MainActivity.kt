@@ -241,24 +241,47 @@ fun DashboardHome(
                         }
 
                         else -> {
-                            Text(
-                                "$points XP",
-                                color = Color.White,
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            LinearProgressIndicator(
-                                progress = { 1f },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Color.White,
-                                trackColor = Color.White.copy(alpha = 0.25f)
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "Ҳамаи холҳои ҷамъшудаи ту",
-                                color = Color.White
-                            )
+                             val currentLevel = points / 100 + 1
+val currentLevelXp = points % 100
+val progress = currentLevelXp / 100f
+val remainingXp = 100 - currentLevelXp
+
+Text(
+    "$points XP",
+    color = Color.White,
+    fontSize = 34.sp,
+    fontWeight = FontWeight.Bold
+)
+
+Spacer(Modifier.height(12.dp))
+
+Text(
+    "LEVEL $currentLevel",
+    color = Color.White,
+    fontSize = 21.sp,
+    fontWeight = FontWeight.Bold
+)
+
+Spacer(Modifier.height(10.dp))
+
+LinearProgressIndicator(
+    progress = { progress },
+    modifier = Modifier.fillMaxWidth(),
+    color = Color.White,
+    trackColor = Color.White.copy(alpha = 0.25f)
+)
+
+Spacer(Modifier.height(8.dp))
+
+Text(
+    "$currentLevelXp / 100 XP",
+    color = Color.White
+)
+
+Text(
+    "То Level ${currentLevel + 1}: $remainingXp XP мондааст",
+    color = Color.White.copy(alpha = 0.85f)
+)
                         }
                     }
                 }
