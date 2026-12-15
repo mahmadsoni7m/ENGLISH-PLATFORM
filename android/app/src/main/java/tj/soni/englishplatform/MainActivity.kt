@@ -82,6 +82,7 @@ fun EnglishPlatformApp() {
 
 @Composable
 fun DashboardScreen(onLogout: () -> Unit) {
+    var dashboardRefreshKey by remember { mutableIntStateOf(0) }
     var selectedTab by remember { mutableStateOf(0) }
     var selectedLessonId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -110,11 +111,15 @@ fun DashboardScreen(onLogout: () -> Unit) {
             LessonDetailScreen(
                 lessonId = selectedLessonId!!,
                 onBack = { selectedLessonId = null },
+                onXpUpdated = { dashboardRefreshKey++ },
                 modifier = Modifier.padding(padding)
             )
         } else {
             when (selectedTab) {
-                0 -> DashboardHome(Modifier.padding(padding))
+                0 -> DashboardHome(
+                    modifier = Modifier.padding(padding),
+                    refreshTrigger = dashboardRefreshKey
+                )
 
                 1 -> LessonsScreen(
                     modifier = Modifier.padding(padding),
@@ -163,7 +168,32 @@ fun DashboardScreen(onLogout: () -> Unit) {
 }
 
 @Composable
-fun DashboardHome(modifier: Modifier = Modifier) {
+fun DashboardHome(
+    modifier: Modifier = Modifier,
+    refreshTrigger: Int = 0
+) {
+    val repository = remember { LearningRepository() }
+
+    var points by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(refreshKey, refreshTrigger) {
+        loading = true
+        error = null
+
+        repository.getDashboard()
+            .onSuccess { dashboard ->
+                points = dashboard.pointsBalance
+            }
+            .onFailure {
+                error = it.message ?: "Хатогӣ ҳангоми гирифтани XP"
+            }
+
+        loading = false
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -178,24 +208,70 @@ fun DashboardHome(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(22.dp)) {
-                    Text("Натиҷаи омӯзиши ту", color = Color.White.copy(alpha = 0.8f))
-                    Spacer(Modifier.height(12.dp))
-                    Text("0 XP", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(14.dp))
-                    LinearProgressIndicator(
-                        progress = { 0f },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.25f)
+                    Text(
+                        "Натиҷаи омӯзиши ту",
+                        color = Color.White.copy(alpha = 0.8f)
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Оғози роҳи омӯзиш!", color = Color.White)
+
+                    Spacer(Modifier.height(12.dp))
+
+                    when {
+                        loading -> {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+
+                        error != null -> {
+                            Text(
+                                "Маълумот бор нашуд",
+                                color = Color.White,
+                                fontSize = 16.sp
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(
+                                onClick = { refreshKey++ }
+                            ) {
+                                Text(
+                                    "АЗ НАВ КУШОДАН",
+                                    color = Color.White
+                                )
+                            }
+                        }
+
+                        else -> {
+                            Text(
+                                "$points XP",
+                                color = Color.White,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            LinearProgressIndicator(
+                                progress = { 1f },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color.White,
+                                trackColor = Color.White.copy(alpha = 0.25f)
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Ҳамаи холҳои ҷамъшудаи ту",
+                                color = Color.White
+                            )
+                        }
+                    }
                 }
             }
         }
 
         item {
-            Text("Омӯзиш", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Dark)
+            Text(
+                "Омӯзиш",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Dark
+            )
         }
 
         item {

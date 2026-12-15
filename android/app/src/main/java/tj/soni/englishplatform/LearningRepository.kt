@@ -35,6 +35,12 @@ data class LessonDetail(
     val exercises: List<LessonExercise>
 )
 
+data class DashboardData(
+    val displayName: String?,
+    val pointsBalance: Int,
+    val subscriptionStatus: String?
+)
+
 data class AnswerResult(
     val success: Boolean,
     val message: String,
@@ -42,6 +48,35 @@ data class AnswerResult(
 )
 
 class LearningRepository {
+
+    suspend fun getDashboard(): Result<DashboardData> {
+        return runCatching {
+            val response = SupabaseClient.client.functions.invoke(
+                function = "get-dashboard"
+            )
+
+            val payload = response.body<JsonObject>()
+
+            if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Хатогӣ ҳангоми гирифтани натиҷа"
+                )
+            }
+
+            val profile = payload["profile"] as? JsonObject
+                ?: throw Exception("Маълумоти профил ёфт нашуд")
+
+            DashboardData(
+                displayName = profile["display_name"]
+                    ?.jsonPrimitive?.contentOrNull,
+                pointsBalance = profile["points_balance"]
+                    ?.jsonPrimitive?.intOrNull ?: 0,
+                subscriptionStatus = profile["subscription_status"]
+                    ?.jsonPrimitive?.contentOrNull
+            )
+        }
+    }
 
     suspend fun getLessons(): Result<List<Lesson>> {
         return runCatching {

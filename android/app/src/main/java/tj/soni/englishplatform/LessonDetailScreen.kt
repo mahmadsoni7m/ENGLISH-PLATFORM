@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 fun LessonDetailScreen(
     lessonId: String,
     onBack: () -> Unit,
+    onXpUpdated: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { LearningRepository() }
@@ -299,6 +300,7 @@ fun LessonDetailScreen(
 
                                     if (result.success) {
                                         earnedXp += result.pointsEarned
+                                        onXpUpdated()
                                     }
                                 }.onFailure {
                                     resultSuccess = false
