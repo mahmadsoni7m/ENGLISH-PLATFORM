@@ -57,6 +57,22 @@ data class GlobalLeaderboardData(
     val offset: Int
 )
 
+data class Competition(
+    val id: String,
+    val title: String,
+    val description: String?,
+    val startDate: String,
+    val endDate: String,
+    val entryFee: Int,
+    val prizePool: Int
+)
+
+data class CompetitionLeaderboardEntry(
+    val rankPosition: Long,
+    val displayName: String,
+    val score: Int
+)
+
 data class AnswerResult(
     val success: Boolean,
     val message: String,
@@ -305,4 +321,86 @@ class LearningRepository {
             )
         }
     }
+
+    suspend fun getCompetitions(): Result<List<Competition>> {
+        return runCatching {
+            val response = SupabaseClient.client.functions.invoke(
+                function = "get-competitions"
+            )
+            val payload = response.body<JsonObject>()
+
+            if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Хатогӣ ҳангоми гирифтани озмунҳо"
+                )
+            }
+
+            payload["competitions"]?.jsonArray?.map { item ->
+                val c = item as JsonObject
+                Competition(
+                    id = c["id"]!!.jsonPrimitive.content,
+                    title = c["title"]!!.jsonPrimitive.content,
+                    description = c["description"]?.jsonPrimitive?.contentOrNull,
+                    startDate = c["start_date"]!!.jsonPrimitive.content,
+                    endDate = c["end_date"]!!.jsonPrimitive.content,
+                    entryFee = c["entry_fee"]?.jsonPrimitive?.intOrNull ?: 0,
+                    prizePool = c["prize_pool"]?.jsonPrimitive?.intOrNull ?: 0
+                )
+            } ?: emptyList()
+        }
+    }
+
+    suspend fun joinCompetition(competitionId: String): Result<String> {
+        return runCatching {
+            val response = SupabaseClient.client.functions.invoke(
+                function = "join-competition",
+                body = buildJsonObject {
+                    put("competition_id", competitionId)
+                }
+            )
+            val payload = response.body<JsonObject>()
+
+            if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Ҳамроҳ шудан ба озмун муваффақ нашуд"
+                )
+            }
+
+            payload["result"]?.toString() ?: "Муваффақият"
+        }
+    }
+
+    suspend fun getCompetitionLeaderboard(
+        competitionId: String
+    ): Result<List<CompetitionLeaderboardEntry>> {
+        return runCatching {
+            val response = SupabaseClient.client.functions.invoke(
+                function = "get-leaderboard",
+                body = buildJsonObject {
+                    put("competition_id", competitionId)
+                }
+            )
+            val payload = response.body<JsonObject>()
+
+            if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Хатогӣ ҳангоми гирифтани рейтинги озмун"
+                )
+            }
+
+            payload["leaderboard"]?.jsonArray?.map { item ->
+                val entry = item as JsonObject
+                CompetitionLeaderboardEntry(
+                    rankPosition = entry["rank_position"]?.jsonPrimitive?.longOrNull ?: 0L,
+                    displayName = entry["display_name"]?.jsonPrimitive?.contentOrNull
+                        ?: "Истифодабаранда",
+                    score = entry["score"]?.jsonPrimitive?.intOrNull ?: 0
+                )
+            } ?: emptyList()
+        }
+    }
+
 }

@@ -128,7 +128,7 @@ fun DashboardScreen(onLogout: () -> Unit) {
                     }
                 )
 
-                2 -> GlobalLeaderboardScreen(
+                2 -> CompetitionScreen(
                     modifier = Modifier.padding(padding)
                 )
 
