@@ -128,9 +128,8 @@ fun DashboardScreen(onLogout: () -> Unit) {
                     }
                 )
 
-                2 -> SimpleScreen(
-                    "Озмуни моҳона",
-                    "Рейтинг ва натиҷаҳои иштирокчиён."
+                2 -> GlobalLeaderboardScreen(
+                    modifier = Modifier.padding(padding)
                 )
 
                 3 -> ProfileScreen(
@@ -356,10 +355,16 @@ fun ProfileScreen(
     onLogout: () -> Unit
 ) {
     val repository = remember { LearningRepository() }
+    val scope = rememberCoroutineScope()
 
     var points by remember { mutableIntStateOf(0) }
     var completedCount by remember { mutableIntStateOf(0) }
     var displayName by remember { mutableStateOf<String?>(null) }
+    var username by remember { mutableStateOf("") }
+    var usernameDraft by remember { mutableStateOf("") }
+    var usernameSaving by remember { mutableStateOf(false) }
+    var usernameMessage by remember { mutableStateOf<String?>(null) }
+    var usernameError by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
@@ -373,6 +378,8 @@ fun ProfileScreen(
                 points = dashboard.pointsBalance
                 completedCount = dashboard.completedCount
                 displayName = dashboard.displayName
+                username = dashboard.username.orEmpty()
+                usernameDraft = dashboard.username.orEmpty()
             }
             .onFailure {
                 error = it.message ?: "Хатогӣ ҳангоми гирифтани профил"
@@ -419,7 +426,6 @@ fun ProfileScreen(
                         CircularProgressIndicator(color = Color.White)
                     } else if (error != null) {
                         Text(error!!, color = Color.White)
-
                         TextButton(onClick = { refreshKey++ }) {
                             Text("АЗ НАВ КУШОДАН", color = Color.White)
                         }
@@ -431,16 +437,108 @@ fun ProfileScreen(
                             fontWeight = FontWeight.Bold
                         )
 
-                        Text(
-                            "LEVEL $currentLevel",
-                            color = Color.White
-                        )
-
+                        Text("LEVEL $currentLevel", color = Color.White)
                         Text(
                             "Машқҳои анҷомёфта: $completedCount",
                             color = Color.White
                         )
                     }
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Username-и ман",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Dark
+                    )
+
+                    Text(
+                        "Ин ном дар рейтинги умумӣ нишон дода мешавад.",
+                        color = Color.Gray,
+                        fontSize = 13.sp
+                    )
+
+                    OutlinedTextField(
+                        value = usernameDraft,
+                        onValueChange = {
+                            usernameDraft = it.lowercase()
+                            usernameMessage = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Username") },
+                        placeholder = { Text("масалан: soni_2026") }
+                    )
+
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                usernameSaving = true
+                                usernameMessage = null
+                                usernameError = false
+
+                                repository.updateUsername(usernameDraft.trim())
+                                    .onSuccess { updated ->
+                                        username = updated
+                                        usernameDraft = updated
+                                        usernameMessage = "Username бомуваффақият иваз шуд."
+                                    }
+                                    .onFailure {
+                                        usernameError = true
+                                        usernameMessage =
+                                            it.message ?: "Username иваз нашуд."
+                                    }
+
+                                usernameSaving = false
+                            }
+                        },
+                        enabled = !usernameSaving &&
+                            usernameDraft.trim() != username &&
+                            usernameDraft.trim().matches(
+                                Regex("^[a-z0-9_]{3,20}$")
+                            ),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Purple
+                        )
+                    ) {
+                        if (usernameSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("ЗАХИРА КАРДАНИ USERNAME")
+                        }
+                    }
+
+                    if (usernameMessage != null) {
+                        Text(
+                            usernameMessage!!,
+                            color = if (usernameError) Color.Red
+                                else Color(0xFF2E7D32),
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    Text(
+                        "3–20 аломат: ҳарфҳои англисӣ, рақам ва _",
+                        color = Color.Gray,
+                        fontSize = 12.sp
+                    )
                 }
             }
         }

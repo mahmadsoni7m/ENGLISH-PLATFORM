@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 data class Lesson(
@@ -37,9 +38,23 @@ data class LessonDetail(
 
 data class DashboardData(
     val displayName: String?,
+    val username: String?,
     val pointsBalance: Int,
     val subscriptionStatus: String?,
     val completedCount: Int
+)
+
+data class GlobalLeaderboardEntry(
+    val username: String,
+    val pointsBalance: Int,
+    val rankPosition: Long
+)
+
+data class GlobalLeaderboardData(
+    val entries: List<GlobalLeaderboardEntry>,
+    val myRank: Long?,
+    val limit: Int,
+    val offset: Int
 )
 
 data class AnswerResult(
@@ -71,6 +86,8 @@ class LearningRepository {
             DashboardData(
                 displayName = profile["display_name"]
                     ?.jsonPrimitive?.contentOrNull,
+                username = profile["username"]
+                    ?.jsonPrimitive?.contentOrNull,
                 pointsBalance = profile["points_balance"]
                     ?.jsonPrimitive?.intOrNull ?: 0,
                 subscriptionStatus = profile["subscription_status"]
@@ -78,6 +95,77 @@ class LearningRepository {
                 completedCount = profile["completed_count"]
                     ?.jsonPrimitive?.intOrNull ?: 0
             )
+        }
+    }
+
+    suspend fun getGlobalLeaderboard(
+        limit: Int = 100,
+        offset: Int = 0
+    ): Result<GlobalLeaderboardData> {
+        return runCatching {
+            val response = SupabaseClient.client.functions.invoke(
+                function = "get-global-leaderboard",
+                body = buildJsonObject {
+                    put("limit", limit)
+                    put("offset", offset)
+                }
+            )
+
+            val payload = response.body<JsonObject>()
+
+            if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Хатогӣ ҳангоми гирифтани рейтинг"
+                )
+            }
+
+            val entries = payload["leaderboard"]?.jsonArray
+                ?.map { item ->
+                    val entry = item as JsonObject
+
+                    GlobalLeaderboardEntry(
+                        username = entry["username"]
+                            ?.jsonPrimitive?.contentOrNull ?: "Unknown",
+                        pointsBalance = entry["points_balance"]
+                            ?.jsonPrimitive?.intOrNull ?: 0,
+                        rankPosition = entry["rank_position"]
+                            ?.jsonPrimitive?.longOrNull ?: 0L
+                    )
+                } ?: emptyList()
+
+            GlobalLeaderboardData(
+                entries = entries,
+                myRank = payload["my_rank"]
+                    ?.jsonPrimitive?.longOrNull,
+                limit = payload["limit"]
+                    ?.jsonPrimitive?.intOrNull ?: limit,
+                offset = payload["offset"]
+                    ?.jsonPrimitive?.intOrNull ?: offset
+            )
+        }
+    }
+
+    suspend fun updateUsername(username: String): Result<String> {
+        return runCatching {
+            val response = SupabaseClient.client.functions.invoke(
+                function = "update-username",
+                body = buildJsonObject {
+                    put("username", username)
+                }
+            )
+
+            val payload = response.body<JsonObject>()
+
+            if (payload["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                throw Exception(
+                    payload["message"]?.jsonPrimitive?.contentOrNull
+                        ?: "Username иваз карда нашуд"
+                )
+            }
+
+            payload["username"]?.jsonPrimitive?.contentOrNull
+                ?: throw Exception("Username дар ҷавоб ёфт нашуд")
         }
     }
 
@@ -114,7 +202,9 @@ class LearningRepository {
         }
     }
 
-    suspend fun getLessonDetail(lessonId: String): Result<LessonDetail> {
+    suspend fun getLessonDetail(
+        lessonId: String
+    ): Result<LessonDetail> {
         return runCatching {
             val response = SupabaseClient.client.functions.invoke(
                 function = "get-lesson-detail",
@@ -163,8 +253,7 @@ class LearningRepository {
                         pointsReward = exercise["points_reward"]
                             ?.jsonPrimitive?.intOrNull ?: 10
                     )
-                }
-                ?: emptyList()
+                } ?: emptyList()
 
             LessonDetail(
                 id = lesson["id"]!!.jsonPrimitive.content,

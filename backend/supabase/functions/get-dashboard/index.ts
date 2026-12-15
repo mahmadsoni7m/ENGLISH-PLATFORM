@@ -1,5 +1,4 @@
 import {
-  corsHeaders,
   jsonResponse,
   handleOptions,
 } from "../_shared/cors.ts";
@@ -20,8 +19,7 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const { user, error: authError } =
-    await getAuthenticatedUser(req);
+  const { user, error: authError } = await getAuthenticatedUser(req);
 
   if (authError || !user) {
     return jsonResponse(
@@ -35,15 +33,15 @@ Deno.serve(async (req: Request) => {
       req.headers.get("Authorization")!,
     );
 
-    const { data: profile, error } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select(
-        "id, email, display_name, role, points_balance, subscription_status, trial_ends_at, subscription_ends_at"
+        "id, email, display_name, username, role, points_balance, subscription_status, trial_ends_at, subscription_ends_at",
       )
       .eq("id", user.id)
       .maybeSingle();
 
-    if (error) {
+    if (profileError) {
       return jsonResponse(
         { success: false, message: "Could not load profile" },
         500,
@@ -57,17 +55,31 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    const { count, error: countError } = await supabase
+      .from("exercise_completions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id);
+
+    if (countError) {
+      return jsonResponse(
+        { success: false, message: "Could not load completed exercises" },
+        500,
+      );
+    }
+
     return jsonResponse({
       success: true,
       profile: {
         id: profile.id,
         email: profile.email,
         display_name: profile.display_name,
+        username: profile.username,
         role: profile.role,
         points_balance: profile.points_balance,
         subscription_status: profile.subscription_status,
         trial_ends_at: profile.trial_ends_at,
         subscription_ends_at: profile.subscription_ends_at,
+        completed_count: count ?? 0,
       },
     });
   } catch {
