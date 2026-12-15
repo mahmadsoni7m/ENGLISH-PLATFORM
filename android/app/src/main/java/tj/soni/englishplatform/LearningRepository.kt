@@ -38,7 +38,8 @@ data class LessonDetail(
 data class DashboardData(
     val displayName: String?,
     val pointsBalance: Int,
-    val subscriptionStatus: String?
+    val subscriptionStatus: String?,
+    val completedCount: Int
 )
 
 data class AnswerResult(
@@ -73,7 +74,9 @@ class LearningRepository {
                 pointsBalance = profile["points_balance"]
                     ?.jsonPrimitive?.intOrNull ?: 0,
                 subscriptionStatus = profile["subscription_status"]
-                    ?.jsonPrimitive?.contentOrNull
+                    ?.jsonPrimitive?.contentOrNull,
+                completedCount = profile["completed_count"]
+                    ?.jsonPrimitive?.intOrNull ?: 0
             )
         }
     }
@@ -137,8 +140,7 @@ class LearningRepository {
             val explanation = content
                 ?.get("explanation")
                 ?.jsonPrimitive
-                ?.contentOrNull
-                ?: ""
+                ?.contentOrNull ?: ""
 
             val examples = content
                 ?.get("examples")

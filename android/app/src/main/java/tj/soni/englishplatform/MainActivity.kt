@@ -133,35 +133,18 @@ fun DashboardScreen(onLogout: () -> Unit) {
                     "Рейтинг ва натиҷаҳои иштирокчиён."
                 )
 
-                3 -> Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "Профили ман",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(Modifier.height(20.dp))
-
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                runCatching {
-                                    SupabaseClient.client.auth.signOut()
-                                }
-                                onLogout()
+                3 -> ProfileScreen(
+                    modifier = Modifier.padding(padding),
+                    refreshTrigger = dashboardRefreshKey,
+                    onLogout = {
+                        scope.launch {
+                            runCatching {
+                                SupabaseClient.client.auth.signOut()
                             }
+                            onLogout()
                         }
-                    ) {
-                        Text("БАРОМАДАН")
                     }
-                }
+                )
             }
         }
     }
@@ -363,5 +346,230 @@ fun SimpleScreen(title: String, description: String) {
         Text(title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Dark)
         Spacer(Modifier.height(12.dp))
         Text(description, color = Color.Gray)
+    }
+}
+
+@Composable
+fun ProfileScreen(
+    modifier: Modifier = Modifier,
+    refreshTrigger: Int = 0,
+    onLogout: () -> Unit
+) {
+    val repository = remember { LearningRepository() }
+
+    var points by remember { mutableIntStateOf(0) }
+    var completedCount by remember { mutableIntStateOf(0) }
+    var displayName by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(refreshKey, refreshTrigger) {
+        loading = true
+        error = null
+
+        repository.getDashboard()
+            .onSuccess { dashboard ->
+                points = dashboard.pointsBalance
+                completedCount = dashboard.completedCount
+                displayName = dashboard.displayName
+            }
+            .onFailure {
+                error = it.message ?: "Хатогӣ ҳангоми гирифтани профил"
+            }
+
+        loading = false
+    }
+
+    val currentLevel = points / 100 + 1
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(vertical = 24.dp)
+    ) {
+        item {
+            Text(
+                "Профили ман",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                color = Dark
+            )
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Purple),
+                shape = RoundedCornerShape(22.dp)
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        displayName ?: "Омӯзандаи English Platform",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    if (loading) {
+                        CircularProgressIndicator(color = Color.White)
+                    } else if (error != null) {
+                        Text(error!!, color = Color.White)
+
+                        TextButton(onClick = { refreshKey++ }) {
+                            Text("АЗ НАВ КУШОДАН", color = Color.White)
+                        }
+                    } else {
+                        Text(
+                            "$points XP",
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            "LEVEL $currentLevel",
+                            color = Color.White
+                        )
+
+                        Text(
+                            "Машқҳои анҷомёфта: $completedCount",
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                "Дастовардҳои ман",
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                color = Dark
+            )
+        }
+
+        if (!loading && error == null) {
+            item {
+                AchievementCard(
+                    icon = "🎯",
+                    title = "First Step",
+                    description = "Аввалин машқро анҷом деҳ",
+                    progress = completedCount.coerceAtMost(1),
+                    target = 1
+                )
+            }
+
+            item {
+                AchievementCard(
+                    icon = "⭐",
+                    title = "100 XP Club",
+                    description = "100 хол ҷамъ кун",
+                    progress = points.coerceAtMost(100),
+                    target = 100
+                )
+            }
+
+            item {
+                AchievementCard(
+                    icon = "📚",
+                    title = "10 Exercises",
+                    description = "10 машқро анҷом деҳ",
+                    progress = completedCount.coerceAtMost(10),
+                    target = 10
+                )
+            }
+
+            item {
+                AchievementCard(
+                    icon = "👑",
+                    title = "Level 5",
+                    description = "Ба Level 5 бирас",
+                    progress = points.coerceAtMost(400),
+                    target = 400
+                )
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = onLogout,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("БАРОМАДАН")
+            }
+        }
+    }
+}
+
+@Composable
+fun AchievementCard(
+    icon: String,
+    title: String,
+    description: String,
+    progress: Int,
+    target: Int
+) {
+    val unlocked = progress >= target
+    val fraction = (progress.toFloat() / target).coerceIn(0f, 1f)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (unlocked) Color(0xFFE8F5E9) else Color.White
+        )
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(icon, fontSize = 30.sp)
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Dark
+                    )
+
+                    Text(
+                        description,
+                        fontSize = 13.sp,
+                        color = Color.Gray
+                    )
+                }
+
+                Text(
+                    if (unlocked) "КУШОДА" else "ҚУЛФ",
+                    color = if (unlocked) Color(0xFF2E7D32) else Color.Gray,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth(),
+                color = if (unlocked) Color(0xFF2E7D32) else Purple,
+                trackColor = Color.LightGray.copy(alpha = 0.35f)
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            Text(
+                "$progress / $target",
+                fontSize = 12.sp,
+                color = Color.Gray
+            )
+        }
     }
 }
